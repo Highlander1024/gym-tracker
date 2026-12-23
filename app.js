@@ -56,12 +56,12 @@ function barbell(w) {
   p.list.slice(0, 8).forEach((q, i) => {
     const [d, h] = PL[q], c = same >= 0 && i >= same;
     x -= d;
-    [[x, 'pl'], [340 - x - d, 'pr']].forEach(([s, k]) => l += `<rect ${c ? `class="${k}" style="animation-delay:${(i - same) * 70}ms"` : ''} x="${s}" y="${50 - h / 2}" width="${d}" height="${h}" rx="4.5" fill="${['#fff', '#cdd3ff'][i % 2]}"/>`);
+    [[x, 'pl'], [340 - x - d, 'pr']].forEach(([s, k]) => l += `<rect ${c ? `class="${k}" style="animation-delay:${(i - same) * 70}ms"` : ''} x="${s}" y="${50 - h / 2}" width="${d}" height="${h}" rx="4.5" fill="${['#fff', 'rgb(255 255 255/.72)'][i % 2]}"/>`);
     x -= 2.5;
   });
   shown = p.list.join();
   const t = p.list.length ? p.list.map(kg).join(' + ') + ' kg je Seite' : 'leere Stange';
-  return `<svg class="bar" viewBox="0 0 340 100" role="img" aria-label="${t}"><rect x="4" y="46.5" width="332" height="7" rx="3.5" fill="#aab3ff"/><rect x="125" y="41" width="6" height="18" rx="3" fill="#fff"/><rect x="209" y="41" width="6" height="18" rx="3" fill="#fff"/>${l}</svg><p>${t}${p.rest ? ` (${kg(p.rest)} kg nicht steckbar)` : ''}</p>`;
+  return `<svg class="bar" viewBox="0 0 340 100" role="img" aria-label="${t}"><rect x="4" y="46.5" width="332" height="7" rx="3.5" fill="rgb(255 255 255/.6)"/><rect x="125" y="41" width="6" height="18" rx="3" fill="#fff"/><rect x="209" y="41" width="6" height="18" rx="3" fill="#fff"/>${l}</svg><p>${t}${p.rest ? ` (${kg(p.rest)} kg nicht steckbar)` : ''}</p>`;
 }
 
 /* ---------- Ansichten ---------- */
@@ -79,6 +79,9 @@ function render(anim) {
   if (sx) $('.chips') && ($('.chips').scrollLeft = sx);
   const pb = $('.prog i');
   if (pw && pb) { const w = pb.style.width; pb.style.width = pw; void pb.offsetWidth; pb.style.width = w; }
+  const days = db.program.days, dayId = live ? db.active.day : days[pick ?? nextDay(db.program, db.sessions)]?.id;
+  document.body.dataset.aura = tab === 'bp' ? 'bp' : tab === 'train' ? dayId : '';
+  document.body.style.setProperty('--p', live ? prog() / 100 : 0);
   const i = TABS.findIndex(t => t[0] === tab);
   document.querySelectorAll('#tabs button').forEach((b, j) => { b.classList.toggle('on', i === j); b.setAttribute('aria-current', i === j ? 'page' : 'false'); });
   $('#tabs i').style.transform = `translateX(${i * 100}%)`;
@@ -127,11 +130,13 @@ function vLive() {
     <div>
     ${st.last ? `<p class="mut note" style="padding-top:0">Zuletzt: ${summary(st.last, ex)}</p>` : ''}
     ${mates.length ? `<p class="mut note" style="padding-top:0">Im ${mates.length > 1 ? 'Dreier-Satz' : 'Supersatz'} mit ${mates.map(x => esc(x.name)).join(' und ')}, ohne Pause dazwischen</p>` : ''}
+    ${EX(e.id)?.note ? `<p class="memo">${esc(EX(e.id).note)}</p>` : ''}
     ${warm.length ? `<h2>Aufwärmen</h2><div class="warmrow">${warm.map((x, i) => `<button data-a="warm" data-v="${i}" class="${e.warm[i] ? 'on' : ''}"><span class="n">${kg(x.w)} × ${x.r}</span>${ex.bar ? plateText(x.w) : 'kg'}</button>`).join('')}</div>` : ''}
     <h2>Arbeitssätze</h2>
     ${e.sets.map((s, i) => `<div class="set ${s.done ? 'done' : ''} ${now === i ? 'now' : ''}"><header><b>${names[s.k] ? names[s.k] + (many && s.k === 'bo' ? ' ' + i : '') : `Satz ${i + 1}`}</b><span class="mut">${want(s)} Wdh.${s.done ? '' : `, heute mind. ${s.goal}`}</span></header>
       ${stepper(i, 'w', s.w, ex.body ? 'Zusatz-kg' : 'kg', '')}${stepper(i, 'r', s.r, 'Wiederholungen', s.goal)}
       <button class="chk" data-a="done" data-v="${i}" aria-label="Satz abhaken" aria-pressed="${s.done}">${CHK}</button></div>`).join('')}
+    ${EX(e.id) ? `<div class="card notes"><label for="note">Notizen</label><textarea id="note" rows="2" maxlength="500" placeholder="z. B. Sitzhöhe 4, Griff enger">${esc(ex.note)}</textarea></div>` : ''}
     ${ex.of && EX(ex.of) ? `<p class="mut note">Technik und Volumen: Das Gewicht bleibt bei ${kg(ex.pct)} % von ${esc(EX(ex.of).name)}.</p>` : `<div class="card"><label class="c">Technik war unsauber, noch nicht steigern<input type="checkbox" id="dirty" ${e.dirty ? 'checked' : ''}></label></div>
     <p class="mut note">${ex.type === 'top' ? `Ab ${at} sauberen Wiederholungen im Top-Set` : `Ab ${ex.sets} × ${at} sauberen Wiederholungen`} kommen nächstes Mal ${kg(ex.step)} kg drauf.</p>`}
     ${cur < a.ex.length - 1 ? `<button class="big" data-a="go" data-v="${cur + 1}">Weiter: ${esc(a.ex[cur + 1].name)}</button>` : `<button class="big" data-a="finish">Training beenden</button>`}
@@ -195,8 +200,8 @@ function draw(g, lines, pad, limit) {
   const txt = (x, y, a, s, c = 'var(--mut)') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="13" fill="${c}">${s}</text>`;
   g.setAttribute('viewBox', `0 0 ${W} ${H}`);
   g.innerHTML = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>${txt(0, Y(v) + 4, 'start', Math.round(v))}`).join('')
-    + (limit ? `<line x1="${L}" x2="${W - R}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="var(--red)" stroke-width="1.5" stroke-dasharray="3 5"/>${txt(W - R + 6, Y(limit) + 4, 'start', limit, 'var(--red)')}` : '')
-    + lines.map(({ c, p, n }) => `<polyline class="ln" pathLength="1" points="${p.map(x => `${X(x.t)},${Y(x.v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`
+    + (limit ? `<line x1="${L}" x2="${W - R}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="var(--lim)" stroke-width="1.5" stroke-dasharray="3 5"/>${txt(W - R + 6, Y(limit) + 4, 'start', limit, 'var(--lim)')}` : '')
+    + lines.map(({ c, p, n }) => `<polyline class="ln" pathLength="1" points="${p.map(x => `${X(x.t)},${Y(x.v)}`).join(' ')}" fill="none" stroke="${c}" color="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`
       + p.map((x, i) => p.length > 30 && i < p.length - 1 ? '' : `<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="${i === p.length - 1 ? 5 : 3}" fill="${c}"><title>${d(x.t)}: ${esc(x.l)}</title></circle>`).join('')).join('')
     + txt(one ? X(t0) : L, H - 4, one ? 'middle' : 'start', d(t0)) + (one ? '' : txt(W - R, H - 4, 'end', d(t1)));
 }
@@ -274,6 +279,7 @@ function editDlg(id) {
     ${top ? F('bo', 'Back-off (kg)', backoff(e, w)) + F('boSets', 'Back-off-Sätze', e.boSets || 1) + F('drop', 'Drop in % (0 = aus)', e.drop) + F('boLo', 'Back-off Wdh. von', e.boLo) + F('boHi', 'Back-off Wdh. bis', e.boHi) + F('dropTotal', 'Wdh. gesamt mit Drop', e.dropTotal || 15) : F('sets', 'Sätze', e.sets) + (link ? '' : F('incAt', 'Steigern ab Wdh.', incAt(e)))}
     ${F('rest', 'Pause (Sekunden)', e.rest)}</div>
     <label class="c">Langhantel, Scheiben anzeigen<input type="checkbox" id="f-bar" ${e.bar ? 'checked' : ''}></label>
+    <label class="f">Notizen<textarea id="f-note" rows="2" maxlength="500">${esc(e.note)}</textarea></label>
     <p id="err" class="down" role="alert"></p>
     <button class="big" data-a="saveex" data-v="${esc(id)}">Speichern</button><button class="big sec" data-a="shut">Abbrechen</button>`);
 }
@@ -288,7 +294,7 @@ function saveEx(id) {
   if (n.pct) {}
   else if (n.w !== old) e.since = Date.now();
   else if (e.type === 'top') { n.bo = n.bo * e.w / old; n.w = e.w; } else n.w = e.w;
-  Object.assign(e, n, { bar: $('#f-bar').checked });
+  Object.assign(e, n, { bar: $('#f-bar').checked, note: $('#f-note').value.trim() });
   save(); shut(); render();
 }
 function addDlg(live, i) {
@@ -314,7 +320,8 @@ function end() {
   const a = db.active;
   const ses = { t: a.t, day: a.day, name: a.name, min: mins(), ex: a.ex.map(e => ({ id: e.id, name: e.name, dirty: e.dirty, sets: e.sets.filter(s => s.done).map(({ k, w, r }) => ({ k, w, r, done: true })) })).filter(e => e.sets.length) };
   db.sessions.push(ses); db.active = null; pick = null; save(); stopRest(); sleep(); render();
-  open(`<h1>Gespeichert</h1><p class="mut">${ses.min} min. So geht es nächstes Mal weiter:</p>${ses.ex.filter(e => EX(e.id)).map(e => { const s = state(e.id), [c, t] = WHY[s.why]; return `<div class="ex li"><span><b>${esc(e.name)}</b><span class="mut ${c}">${t}</span></span><span class="n ${c}">${load(EX(e.id), s.w)}</span></div>`; }).join('')}<button class="big" data-a="shut">Fertig</button>`);
+  const ups = ses.ex.filter(e => EX(e.id) && state(e.id).why === 'up').length;
+  open(`<section class="hero win">${ups ? `<span class="n">+${ups}</span><h1>${ups === 1 ? 'Übung' : 'Übungen'} gesteigert</h1>` : '<h1>Training gespeichert</h1>'}<p>${esc(ses.name)}, ${ses.min} min. So geht es nächstes Mal weiter:</p></section>${ses.ex.filter(e => EX(e.id)).map(e => { const s = state(e.id), [c, t] = WHY[s.why]; return `<div class="ex li"><span><b>${esc(e.name)}</b><span class="mut ${c}">${t}</span></span><span class="n ${c}">${load(EX(e.id), s.w)}</span></div>`; }).join('')}<button class="big" data-a="shut">Fertig</button>`);
 }
 
 /* ---------- Pausentimer ---------- */
@@ -437,6 +444,7 @@ document.addEventListener('input', e => {
     if (!i.closest('dialog')) draft[i.id.slice(2)] = i.value;
     if (i.id === 'b-sys' && /^(1\d\d|2\d\d|[6-9]\d)$/.test(i.value) && !i.closest('dialog')) $('#view #b-dia').focus();
   }
+  if (i.id === 'note') { EX(db.active.ex[cur].id).note = i.value; save(); }
   if (i.id === 'dirty') { db.active.ex[cur].dirty = i.checked; save(); }
   if (i.id === 'has25') { db.has25 = i.checked; save(); }
 });
@@ -449,7 +457,7 @@ addEventListener('resize', () => tab === 'hist' ? chart() : tab === 'bp' && bpCh
 /* ---------- Wischen zwischen Übungen ---------- */
 let sw = null;
 const V = $('#view');
-V.addEventListener('touchstart', e => { sw = db.active && tab === 'train' && e.touches.length === 1 && !e.target.closest('.chips,input') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: null } : null; }, { passive: true });
+V.addEventListener('touchstart', e => { sw = db.active && tab === 'train' && e.touches.length === 1 && !e.target.closest('.chips,input,textarea') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: null } : null; }, { passive: true });
 V.addEventListener('touchmove', e => {
   if (!sw) return;
   const x = e.touches[0].clientX - sw.x, y = e.touches[0].clientY - sw.y;

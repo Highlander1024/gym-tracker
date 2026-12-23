@@ -95,3 +95,56 @@ dialog h1{font-size:27px}
 @keyframes sheet{from{transform:translateY(100%)}}
 @keyframes fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}
+
+/* ---------- Aura: jeder Tag hat seine eigenen Farben, --p (0 bis 1) lädt sie mit dem Trainingsfortschritt auf ---------- */
+@property --a1{syntax:"<color>";inherits:true;initial-value:#1557f0}
+@property --a2{syntax:"<color>";inherits:true;initial-value:#7a22e6}
+@property --a3{syntax:"<color>";inherits:true;initial-value:#4a2bff}
+@property --p{syntax:"<number>";inherits:true;initial-value:0}
+:root{color-scheme:dark;--bg:#07070b;--card:rgb(255 255 255/.07);--soft:rgb(255 255 255/.09);--line:rgb(255 255 255/.1);--mut:#b0b0bd;--up:#86efb2;--lim:#ffc46b;--acct:#a9b6ff;--sheet:#15151c}
+body{--a1:#1557f0;--a2:#7a22e6;--a3:#4a2bff;--acc:var(--a3);transition:--a1 .9s,--a2 .9s,--a3 .9s,--p 1s;background:none}
+body[data-aura=uka]{--a1:#c4174a;--a2:#b8420a;--a3:#cf1c36;--acct:#ffa3b1}
+body[data-aura=ukb]{--a1:#0a746f;--a2:#1c50d6;--a3:#0b6c94;--acct:#79dfd6}
+body[data-aura=bp]{--a1:#b81a6a;--a2:#7a22e6;--a3:#b81a6a;--acct:#ff9fcb}
+body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;width:130vmax;height:130vmax;will-change:transform}
+body::before{left:-70vmax;top:-85vmax;background:radial-gradient(closest-side,var(--a1),transparent);opacity:calc(.42 + var(--p)*.3);animation:drift 14s ease-in-out infinite alternate}
+body::after{right:-85vmax;bottom:-90vmax;background:radial-gradient(closest-side,var(--a2),transparent);opacity:calc(.32 + var(--p)*.38);animation:drift 18s ease-in-out infinite alternate-reverse}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:var(--a3);box-shadow:0 0 0 1px rgb(255 255 255/.16) inset,0 18px 60px -12px color-mix(in srgb,var(--a1) calc(55% + var(--p)*45%),transparent)}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;width:130%;aspect-ratio:1;border-radius:50%;will-change:transform}
+.hero::before{left:-55%;top:-60%;background:radial-gradient(closest-side,var(--a1),transparent);animation:swirl 9s ease-in-out infinite alternate}
+.hero::after{right:-50%;bottom:-75%;background:radial-gradient(closest-side,var(--a2),transparent);animation:swirl 11s ease-in-out infinite alternate-reverse}
+.hero p{color:rgb(255 255 255/.92)}.hero .big{color:#111118;box-shadow:0 6px 26px rgb(255 255 255/.22)}
+.hero h1{font-weight:800}
+.hero .bar,.hero .kg{filter:drop-shadow(0 0 14px rgb(255 255 255/.55))}
+.prog{overflow:visible}.prog i{box-shadow:0 0 14px 2px rgb(255 255 255/.7)}
+.prog i[style="width:0%"]{box-shadow:none}
+.card,.set,.tip,.stat>div,.warmrow button,.chips button{border:1px solid rgb(255 255 255/.07)}
+.big:not(.sec),.ten .on,.done .chk,input[type=checkbox]:checked{background:linear-gradient(120deg,var(--a1),var(--a3) 55%,var(--a2))}
+.hero .big{background:#fff}
+.big:not(.sec){box-shadow:0 8px 30px -8px var(--a1)}
+.ten .in{background:color-mix(in srgb,var(--a3) 38%,transparent)}
+.chips .on{background:#fff;color:#111118;box-shadow:0 0 22px rgb(255 255 255/.28)}
+.chips{padding-block:18px 14px}
+.up{color:var(--up)}button.up{color:var(--acct)}
+.set{position:relative}.done.set{border-color:color-mix(in srgb,var(--acct) 45%,transparent)}
+.chk{position:relative}.done .chk{box-shadow:0 0 22px -2px var(--a1)}
+.done.now .chk::before,.done.now .chk::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--acct);pointer-events:none;animation:burst .8s var(--ease) both}
+.done.now .chk::after{animation-delay:.12s;border-color:#fff}
+#tabs{background:rgb(22 22 30/.78);border:1px solid rgb(255 255 255/.1)}
+#tabs i{background:color-mix(in srgb,var(--a3) 48%,transparent)}#tabs .on{color:#fff}
+#timer{background:#1c1c26;border:1px solid rgb(255 255 255/.12)}#timer i{background:linear-gradient(90deg,var(--a1),var(--acct))}
+#timer.over{background:linear-gradient(120deg,var(--a1),var(--a2));animation:rise .45s var(--ease),glow 1.4s ease-in-out infinite alternate}
+dialog{background:var(--sheet);border-top:1px solid rgb(255 255 255/.14)}
+dialog::backdrop{background:rgb(0 0 0/.6)}
+.win{margin:-26px -20px 8px;padding:34px 20px 24px;border-radius:32px 32px 0 0;box-shadow:none}
+.win .n{font-size:64px;display:block;filter:drop-shadow(0 0 18px rgb(255 255 255/.6));animation:pop .7s var(--spring) both}
+svg.ch .ln{filter:drop-shadow(0 0 7px currentColor)}
+select{background-color:var(--soft)}select option{background:#15151c}
+textarea{display:block;width:100%;min-height:76px;border:0;border-radius:15px;background:var(--soft);color:var(--ink);font:inherit;font-size:17px;padding:12px 14px;margin-top:8px;resize:none;field-sizing:content}
+textarea:focus{outline:0;box-shadow:inset 0 0 0 2px var(--acct)}textarea::placeholder{color:var(--mut)}
+.notes{padding:14px 16px 16px}.notes label{font-weight:600}
+.memo{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--acct);padding:2px 0 2px 12px;margin:12px 4px 0;font-size:15px}
+@keyframes drift{from{transform:translate(-6%,-4%) scale(.9)}to{transform:translate(12%,10%) scale(1.12)}}
+@keyframes swirl{from{transform:translate(-8%,-6%)}to{transform:translate(24%,18%) scale(1.15)}}
+@keyframes burst{from{transform:scale(.8);opacity:1}to{transform:scale(2.1);opacity:0}}
+@keyframes glow{from{box-shadow:0 0 12px var(--a1)}to{box-shadow:0 0 44px var(--a1)}}
