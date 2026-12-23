@@ -14,7 +14,7 @@ const DEFAULT_PROGRAM = () => ({
     dips: { name: 'Dips', type: 'set', w: 0, lo: 4, hi: 8, incAt: 10, sets: 2, step: 2.5, rest: 120, bar: false, warm: 0, body: true },
     curls: { name: 'Curls (Kabel)', type: 'set', w: 45, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
     pushdown: { name: 'Pushdown (EZ)', type: 'set', w: 55, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
-    facepull: { name: 'Face Pulls', type: 'set', w: 15, lo: 12, hi: 20, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
+    facepull: { name: 'Face Pulls', type: 'set', w: 15, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
     kniebeuge: { name: 'Kniebeugen', type: 'top', w: 80, lo: 4, hi: 8, bo: 65, boLo: 6, boHi: 10, boSets: 2, drop: 0, step: 2.5, rest: 180, bar: true, warm: 2 },
     kreuzheben: { name: 'Kreuzheben', type: 'top', w: 120, lo: 4, hi: 6, bo: 100, boLo: 6, boHi: 8, boSets: 2, drop: 0, step: 2.5, rest: 210, bar: true, warm: 2 },
     kniebeugeLeicht: { name: 'Kniebeugen leicht', type: 'set', w: 60, of: 'kniebeuge', pct: 75, lo: 6, hi: 8, sets: 3, step: 2.5, rest: 120, bar: true, warm: 2 },
@@ -26,7 +26,8 @@ const DEFAULT_PROGRAM = () => ({
     { id: 'uka', name: 'Unterkörper A', list: ['kniebeuge', 'kreuzhebenLeicht', 'crunch'] },
     { id: 'ukb', name: 'Unterkörper B', list: ['kreuzheben', 'kniebeugeLeicht', 'crunch'] }
   ],
-  order: ['oka', 'uka', 'oka', 'ukb']
+  order: ['oka', 'uka', 'oka', 'ukb'],
+  rev: 3
 });
 
 const incAt = ex => ex.incAt || ex.hi;
@@ -114,7 +115,14 @@ function nextDay(program, sessions) {
 // Face Pulls kommen dazu, Supersätze heißen "group" statt "pair".
 function migrate(d) {
   const p = d.program;
-  if (p.order) return d;
+  if (p.order) {
+    // Zweite Version hatte Face Pulls mit 12-20 Wiederholungen.
+    const f = p.exercises.facepull;
+    if (!p.rev && f && f.lo === 12 && f.hi === 20) { f.lo = 10; f.hi = 15; delete f.incAt; }
+    p.rev = 3;
+    return d;
+  }
+  p.rev = 3;
   p.days = p.days.filter(x => x.id !== 'okb');
   p.days.forEach(x => { if (x.id === 'oka') x.name = 'Oberkörper'; });
   p.order = ['oka', 'uka', 'oka', 'ukb'];
