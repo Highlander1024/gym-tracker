@@ -67,7 +67,7 @@ function barbell(w) {
 /* ---------- Ansichten ---------- */
 const TABS = [['train', 'Training', '<path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/>'], ['hist', 'Verlauf', '<path d="M4 18l5-6 4 3 7-9"/>'],
   ['bp', 'Blutdruck', '<path d="M12 20s-8-4.7-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.300 12 20 12 20z"/>'], ['prog', 'Programm', '<path d="M4 7h16M4 12h16M4 17h10"/>']];
-$('#tabs').innerHTML = '<i></i>' + TABS.map(([k, n, d]) => `<button data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${n}</button>`).join('');
+$('#tabs').innerHTML = '<i></i>' + TABS.map(([k, n, d]) => `<button data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('');
 // anim: "in" beim Ansichtswechsel, "fwd"/"back" beim Blättern. Ohne anim bleibt alles ruhig stehen.
 function render(anim) {
   const v = $('#view'), live = db.active && tab === 'train';
@@ -84,7 +84,9 @@ function render(anim) {
   document.body.style.setProperty('--p', live ? prog() / 100 : 0);
   const i = TABS.findIndex(t => t[0] === tab);
   document.querySelectorAll('#tabs button').forEach((b, j) => { b.classList.toggle('on', i === j); b.setAttribute('aria-current', i === j ? 'page' : 'false'); });
-  $('#tabs i').style.transform = `translateX(${i * 100}%)`;
+  const lens = $('#tabs i'), to = `translateX(${i * 100}%)`;
+  if (lens.style.transform !== to) { lens.style.transform = to; lens.className = ''; void lens.offsetWidth; lens.className = 'go'; }
+  if (anim) document.body.classList.remove('mini');
   if (tab === 'hist') chart();
   if (tab === 'bp') bpChart();
 }
@@ -453,6 +455,15 @@ document.addEventListener('change', e => {
   if (e.target.id === 'file' && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ''; }
 });
 addEventListener('resize', () => tab === 'hist' ? chart() : tab === 'bp' && bpChart());
+
+/* ---------- Leiste beim Scrollen verkleinern ---------- */
+let lastY = 0;
+addEventListener('scroll', () => {
+  const y = Math.max(0, scrollY), end = y + innerHeight > document.documentElement.scrollHeight - 30;
+  if (Math.abs(y - lastY) < 8) return;
+  if (!end || y < 40) document.body.classList.toggle('mini', y > lastY && y > 40);
+  lastY = y;
+}, { passive: true });
 
 /* ---------- Wischen zwischen Übungen ---------- */
 let sw = null;

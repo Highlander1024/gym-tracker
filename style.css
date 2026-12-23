@@ -148,3 +148,37 @@ textarea:focus{outline:0;box-shadow:inset 0 0 0 2px var(--acct)}textarea::placeh
 @keyframes swirl{from{transform:translate(-8%,-6%)}to{transform:translate(24%,18%) scale(1.15)}}
 @keyframes burst{from{transform:scale(.8);opacity:1}to{transform:scale(2.1);opacity:0}}
 @keyframes glow{from{box-shadow:0 0 12px var(--a1)}to{box-shadow:0 0 44px var(--a1)}}
+
+/* ---------- Liquid Glass: echte Unschärfe nur auf schwebenden Elementen, damit das Scrollen flüssig bleibt ---------- */
+:root{--rim:inset 0 1px .5px rgb(255 255 255/.42),inset 1px 0 .5px rgb(255 255 255/.14),inset -1px 0 .5px rgb(255 255 255/.14),inset 0 -1px .5px rgb(255 255 255/.2);--sheen:linear-gradient(165deg,rgb(255 255 255/.17),rgb(255 255 255/.03) 42%,rgb(255 255 255/.08))}
+#tabs,#timer,.hero .end,dialog,.chips button{-webkit-backdrop-filter:blur(20px) saturate(1.9) brightness(1.08);backdrop-filter:blur(20px) saturate(1.9) brightness(1.08)}
+#tabs,#timer{border:0;background:var(--sheen),rgb(20 20 30/.56);box-shadow:var(--rim),0 12px 36px rgb(0 0 0/.42)}
+#timer.over{background:var(--sheen),linear-gradient(120deg,var(--a1),var(--a2))}
+#timer button{background:rgb(255 255 255/.14);box-shadow:var(--rim);border-radius:23px}
+#tabs{border-radius:36px;transition:width .5s var(--ease)}
+#tabs button{min-height:54px;border-radius:30px;transition:min-height .4s var(--ease),transform .3s var(--spring),color .25s}
+#tabs i{border-radius:30px;background:var(--sheen),color-mix(in srgb,var(--a3) 34%,transparent);box-shadow:var(--rim),0 0 22px -4px var(--a1)}
+#tabs i.go{animation:lens .5s var(--ease)}
+#tabs span{display:block;max-height:18px;transition:max-height .35s var(--ease),opacity .25s}
+/* Beim Runterscrollen zieht sich die Leiste zusammen. */
+.mini #tabs{width:min(calc(100% - 110px),320px)}.mini #tabs button{min-height:44px}.mini #tabs span{max-height:0;opacity:0;overflow:hidden}
+#fade{position:fixed;inset:auto 0 0;height:calc(120px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgb(7 7 11/.85));pointer-events:none;z-index:1}
+.chips button{border:0;background:var(--sheen),rgb(255 255 255/.05);box-shadow:var(--rim)}
+.chips .on{background:rgb(255 255 255/.94);box-shadow:var(--rim),0 0 22px rgb(255 255 255/.28)}
+.hero{border-radius:34px;box-shadow:var(--rim),0 18px 60px -12px color-mix(in srgb,var(--a1) calc(55% + var(--p)*45%),transparent)}
+.hero .end{background:var(--sheen),rgb(10 10 30/.24);box-shadow:var(--rim);border-radius:23px}
+.hero .big{background:linear-gradient(#fff,rgb(255 255 255/.88));box-shadow:inset 0 1px 0 #fff,0 6px 26px rgb(255 255 255/.22)}
+.big{border-radius:28px}.big:not(.sec){box-shadow:var(--rim),0 8px 30px -8px var(--a1)}
+.big.sec{background:var(--sheen),rgb(255 255 255/.06);box-shadow:var(--rim)}
+.card,.set,.tip,.stat>div,.warmrow button{border:0;background:linear-gradient(170deg,rgb(255 255 255/.1),rgb(255 255 255/.05) 45%);box-shadow:inset 0 1px .5px rgb(255 255 255/.2),inset 0 0 0 .5px rgb(255 255 255/.09)}
+.done.set{box-shadow:inset 0 1px .5px rgb(255 255 255/.3),inset 0 0 0 1px color-mix(in srgb,var(--acct) 42%,transparent)}
+.chk{box-shadow:var(--rim)}.done .chk{box-shadow:var(--rim),0 0 22px -2px var(--a1)}
+.st{border-radius:28px;box-shadow:inset 0 1px 3px rgb(0 0 0/.35),inset 0 -1px .5px rgb(255 255 255/.1)}
+input[type=checkbox]::after{background:linear-gradient(#fff,#e9e9f0)}
+dialog{border:0;background:var(--sheen),rgb(20 20 29/.74);box-shadow:var(--rim);border-radius:38px;width:calc(100% - 16px);margin-bottom:calc(8px + env(safe-area-inset-bottom)*.4);padding-bottom:20px}
+dialog::backdrop{background:rgb(0 0 0/.42)}
+.win{border-radius:38px 38px 24px 24px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#tabs,#timer,dialog{background:#1b1b25}}
+@media(prefers-reduced-transparency:reduce){#tabs,#timer,dialog{background:#1b1b25}}
+@keyframes lens{40%{scale:1.14 1.1}}
+@keyframes sheet{from{transform:translateY(calc(100% + 20px))}}
