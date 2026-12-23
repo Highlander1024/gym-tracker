@@ -3,6 +3,7 @@ const GRID = 2.5; // kleinste Scheibe 1,25 kg, eine je Seite
 const round = w => Math.round(w / GRID) * GRID;
 
 // type "top": 1 Top-Set plus boSets Back-offs (optional mit Drop). type "set": gleiche Sätze.
+// group: Übungen mit gleicher Gruppe laufen reihum als Supersatz.
 // of/pct: leichte Variante, deren Gewicht ein fester Anteil der schweren Übung ist.
 const DEFAULT_PROGRAM = () => ({
   exercises: {
@@ -11,8 +12,9 @@ const DEFAULT_PROGRAM = () => ({
     rudern: { name: 'Rudern', type: 'top', w: 80, lo: 6, hi: 8, bo: 67.5, boLo: 10, boHi: 12, drop: 20, dropTotal: 18, step: 2.5, rest: 120, bar: false, warm: 1 },
     latzug: { name: 'Latzug', type: 'top', w: 87.5, lo: 6, hi: 8, bo: 72.5, boLo: 10, boHi: 12, drop: 20, dropTotal: 18, step: 2.5, rest: 120, bar: false, warm: 1 },
     dips: { name: 'Dips', type: 'set', w: 0, lo: 4, hi: 8, incAt: 10, sets: 2, step: 2.5, rest: 120, bar: false, warm: 0, body: true },
-    curls: { name: 'Curls (Kabel)', type: 'set', w: 45, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, pair: 'pushdown' },
-    pushdown: { name: 'Pushdown (EZ)', type: 'set', w: 55, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, pair: 'curls' },
+    curls: { name: 'Curls (Kabel)', type: 'set', w: 45, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
+    pushdown: { name: 'Pushdown (EZ)', type: 'set', w: 55, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
+    facepull: { name: 'Face Pulls', type: 'set', w: 15, lo: 12, hi: 20, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0, group: 'kabel' },
     kniebeuge: { name: 'Kniebeugen', type: 'top', w: 80, lo: 4, hi: 8, bo: 65, boLo: 6, boHi: 10, boSets: 2, drop: 0, step: 2.5, rest: 180, bar: true, warm: 2 },
     kreuzheben: { name: 'Kreuzheben', type: 'top', w: 120, lo: 4, hi: 6, bo: 100, boLo: 6, boHi: 8, boSets: 2, drop: 0, step: 2.5, rest: 210, bar: true, warm: 2 },
     kniebeugeLeicht: { name: 'Kniebeugen leicht', type: 'set', w: 60, of: 'kniebeuge', pct: 75, lo: 6, hi: 8, sets: 3, step: 2.5, rest: 120, bar: true, warm: 2 },
@@ -20,11 +22,11 @@ const DEFAULT_PROGRAM = () => ({
     crunch: { name: 'Kabel-Crunches', type: 'set', w: 60, lo: 10, hi: 15, sets: 2, step: 2.5, rest: 75, bar: false, warm: 0 }
   },
   days: [
-    { id: 'oka', name: 'Oberkörper A', list: ['bank', 'rudern', 'ohp', 'latzug', 'dips', 'curls', 'pushdown'] },
+    { id: 'oka', name: 'Oberkörper', list: ['bank', 'rudern', 'ohp', 'latzug', 'dips', 'curls', 'pushdown', 'facepull'] },
     { id: 'uka', name: 'Unterkörper A', list: ['kniebeuge', 'kreuzhebenLeicht', 'crunch'] },
-    { id: 'okb', name: 'Oberkörper B', list: ['ohp', 'latzug', 'bank', 'rudern', 'curls', 'pushdown'] },
     { id: 'ukb', name: 'Unterkörper B', list: ['kreuzheben', 'kniebeugeLeicht', 'crunch'] }
-  ]
+  ],
+  order: ['oka', 'uka', 'oka', 'ukb']
 });
 
 const incAt = ex => ex.incAt || ex.hi;
@@ -96,11 +98,44 @@ function plates(w, has25) {
   return { list: out, rest: Math.round(side * 200) / 100 };
 }
 
-function nextDay(days, sessions) {
-  const last = [...sessions].sort((a, b) => b.t - a.t).find(s => days.some(d => d.id === s.day));
-  return last ? (days.findIndex(d => d.id === last.day) + 1) % days.length : 0;
+// Ein Tag kann in der Reihenfolge mehrfach vorkommen. Welche Stelle gemeint ist,
+// verrät die letzte Einheit eines anderen Tages davor.
+function nextDay(program, sessions) {
+  const { days, order } = program, n = order.length;
+  const done = [...sessions].sort((a, b) => b.t - a.t).map(s => s.day).filter(d => order.includes(d));
+  if (!done.length) return days.findIndex(d => d.id === order[0]);
+  const before = done.find(d => d !== done[0]);
+  let at = order.findIndex((d, i) => d === done[0] && order[(i + n - 1) % n] === before);
+  if (at < 0) at = order.indexOf(done[0]);
+  return days.findIndex(d => d.id === order[(at + 1) % n]);
+}
+
+// Erste Version: vier Tage ohne "order". Oberkörper B entfällt (seine Einheiten zählen als Oberkörper),
+// Face Pulls kommen dazu, Supersätze heißen "group" statt "pair".
+function migrate(d) {
+  const p = d.program;
+  if (p.order) return d;
+  p.days = p.days.filter(x => x.id !== 'okb');
+  p.days.forEach(x => { if (x.id === 'oka') x.name = 'Oberkörper'; });
+  p.order = ['oka', 'uka', 'oka', 'ukb'];
+  for (const id of ['curls', 'pushdown']) if (p.exercises[id]) { p.exercises[id].group = 'kabel'; delete p.exercises[id].pair; }
+  p.exercises.facepull = DEFAULT_PROGRAM().exercises.facepull;
+  const ok = p.days.find(x => x.id === 'oka');
+  if (ok && !ok.list.includes('facepull')) ok.list.push('facepull');
+  for (const s of [...d.sessions, ...(d.active ? [d.active] : [])]) if (s.day === 'okb') s.day = 'oka';
+  return d;
+}
+
+// Nach einem Satz im Supersatz: welche Übung kommt dran, und ist vorher Pause?
+// group: [{ i, done, total }] in Trainingsreihenfolge, i ist die Position der Übung.
+function nextInGroup(group, cur) {
+  const at = group.findIndex(g => g.i === cur), mine = group[at].done;
+  const open = [...group.slice(at + 1), ...group.slice(0, at + 1)].filter(g => g.done < g.total);
+  if (!open.length) return null;
+  const to = open.reduce((a, g) => g.done < a.done ? g : a);
+  return { i: to.i, rest: to.done >= mine };
 }
 
 const e1rm = (w, r) => w * (1 + Math.min(r, 12) / 30) * (r === 1 ? 30 / 31 : 1);
 
-if (typeof module !== 'undefined') module.exports = { DEFAULT_PROGRAM, exState, makeEntry, warmups, plates, nextDay, backoff, dropWeight, round, e1rm };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_PROGRAM, exState, makeEntry, warmups, plates, nextDay, nextInGroup, migrate, backoff, dropWeight, round, e1rm };

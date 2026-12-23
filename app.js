@@ -34,7 +34,7 @@ function check(d) {
     for (const e of s.ex) { if (!Array.isArray(e.sets)) throw Error('Format'); for (const x of e.sets) if (typeof x.w !== 'number') throw Error('Format'); }
   }
   if (d.bp && (!Array.isArray(d.bp) || d.bp.some(b => typeof b.t !== 'number' || typeof b.sys !== 'number' || typeof b.dia !== 'number'))) throw Error('Format');
-  return { ...fresh(), ...d };
+  return migrate({ ...fresh(), ...d });
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -89,7 +89,7 @@ function render(anim) {
 const WHY = { up: ['up', 'gesteigert'], down: ['down', '10 % leichter, neu aufbauen'], stall: ['', 'gleich, noch 1 Versuch'], hold: ['', 'mehr Wiederholungen'], part: ['', 'letztes Mal unvollständig'], start: ['', 'Startgewicht'], link: ['', 'folgt der schweren Übung'] };
 
 function vStart() {
-  const days = db.program.days, i = pick ?? nextDay(days, db.sessions), d = days[i];
+  const days = db.program.days, i = pick ?? nextDay(db.program, db.sessions), d = days[i];
   const first = EX(d.list.find(id => EX(id).bar)), fs = first && state(d.list.find(id => EX(id).bar));
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const ios = /iPhone|iPad/.test(navigator.userAgent);
@@ -118,6 +118,7 @@ function vLive() {
   const st = EX(e.id) ? state(e.id) : { last: null };
   const top = e.sets[0].w, warm = warmups(ex, top), at = incAt(ex);
   const many = e.sets.filter(s => s.k === 'bo').length > 1;
+  const mates = groupOf(e.id).filter(x => x !== e);
   const names = { top: 'Top-Set', bo: 'Back-off', drop: 'Drop, ohne Pause' };
   const want = s => s.k === 'top' ? range(ex.lo, ex.hi) : s.k === 'bo' ? range(ex.boLo, ex.boHi) : s.k === 'drop' ? `bis ca. ${ex.dropTotal} gesamt` : range(ex.lo, ex.hi);
   return `<section class="hero"><div class="row"><div><p>${esc(a.name)}, <span id="mins">${mins()}</span> min</p><h1>${esc(ex.name)}</h1></div>
@@ -125,7 +126,7 @@ function vLive() {
     <div class="chips">${a.ex.map((x, i) => `<button data-a="go" data-v="${i}" class="${i === cur ? 'on' : ''} ${complete(x) ? 'ok' : ''}">${esc(x.name)}</button>`).join('')}<button data-a="addlive">+ Übung</button></div>
     <div>
     ${st.last ? `<p class="mut note" style="padding-top:0">Zuletzt: ${summary(st.last, ex)}</p>` : ''}
-    ${ex.pair && a.ex.some(x => x.id === ex.pair) ? `<p class="mut note" style="padding-top:0">Im Supersatz mit ${esc(EX(ex.pair)?.name)}</p>` : ''}
+    ${mates.length ? `<p class="mut note" style="padding-top:0">Im ${mates.length > 1 ? 'Dreier-Satz' : 'Supersatz'} mit ${mates.map(x => esc(x.name)).join(' und ')}, ohne Pause dazwischen</p>` : ''}
     ${warm.length ? `<h2>Aufwärmen</h2><div class="warmrow">${warm.map((x, i) => `<button data-a="warm" data-v="${i}" class="${e.warm[i] ? 'on' : ''}"><span class="n">${kg(x.w)} × ${x.r}</span>${ex.bar ? plateText(x.w) : 'kg'}</button>`).join('')}</div>` : ''}
     <h2>Arbeitssätze</h2>
     ${e.sets.map((s, i) => `<div class="set ${s.done ? 'done' : ''} ${now === i ? 'now' : ''}"><header><b>${names[s.k] ? names[s.k] + (many && s.k === 'bo' ? ' ' + i : '') : `Satz ${i + 1}`}</b><span class="mut">${want(s)} Wdh.${s.done ? '' : `, heute mind. ${s.goal}`}</span></header>
@@ -137,6 +138,7 @@ function vLive() {
     </div>`;
 }
 const prog = () => { const s = db.active.ex.flatMap(e => e.sets); return s.length ? s.filter(x => x.done).length / s.length * 100 : 0; };
+const groupOf = id => { const g = EX(id)?.group; return g ? db.active.ex.filter(x => EX(x.id)?.group === g) : []; };
 const heroLoad = (ex, w) => ex.bar ? barbell(w) : `<span class="n kg">${load(ex, w)}</span>`;
 const plateText = w => { const p = plates(w, db.has25); return p && p.list.length ? p.list.map(kg).join('+') : 'Stange'; };
 const mins = () => Math.floor((Date.now() - db.active.t) / 60000);
@@ -371,11 +373,12 @@ const A = {
     if (s.done) { s.done = false; save(); render(); return; }
     if (!s.r) setVal(+v, 'r', s.goal);
     s.done = true; save(); now = +v;
-    const next = e.sets[+v + 1], cnt = x => x.sets.filter(y => y.done).length;
-    const pi = ex?.pair ? db.active.ex.findIndex(x => x.id === ex.pair) : -1, partner = db.active.ex[pi];
-    if (partner && !complete(partner)) {
-      if (cnt(partner) < cnt(e)) stopRest(); else startRest(ex.rest);
-      A.go(pi); return;
+    const next = e.sets[+v + 1], group = groupOf(e.id);
+    const to = group.length > 1 && nextInGroup(group.map(x => ({ i: db.active.ex.indexOf(x), done: x.sets.filter(y => y.done).length, total: x.sets.length })), cur);
+    if (to) {
+      if (to.rest) startRest(ex.rest); else stopRest();
+      if (to.i === cur) render(); else A.go(to.i);
+      return;
     }
     if (next?.k === 'drop' && !next.done) stopRest();
     else if (db.active.ex.some(x => !complete(x))) startRest(ex?.rest || 90); else stopRest();
