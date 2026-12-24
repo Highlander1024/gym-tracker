@@ -4,4 +4,6 @@ Web-App für den iPhone-Home-Bildschirm. Läuft offline, alle Trainingsdaten ble
 
 - `logic.js`: Programm und Steigerungslogik
 - `app.js`: Oberfläche, Speicherung, Backup
-- `sw.js`: Offline-Betrieb. Nach jeder Änderung die Version `V` hochzählen.
+- `aura.js`: bewegter Hintergrund (WebGL)
+- `archivo.woff2`: Schrift Archivo, SIL Open Font License (`archivo-LICENSE.txt`)
+- `sw.js`: Offline-Betrieb. Nach jeder Änderung die Version `V` hochzählen (und `VERSION` in `app.js`).

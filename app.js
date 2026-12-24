@@ -1,3 +1,4 @@
+const VERSION = 6; // zusammen mit V in sw.js hochzählen
 const KEY = 'gymtracker.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -7,7 +8,7 @@ const day = t => new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day
 const load = (ex, w) => ex && ex.body ? (w ? `KG + ${kg(w)}` : 'KG') : `${kg(w)} kg`;
 
 const fresh = () => ({ v: 1, program: DEFAULT_PROGRAM(), sessions: [], active: null, has25: false, backupAt: 0, bp: [] });
-let db = read(), tab = 'train', cur = 0, pick = null, chartId = null, rest = null, audio = null, lock = null, now = -1, shown = '', draft = {};
+let db = read(), tab = 'train', cur = 0, pick = null, chartId = null, rest = null, audio = null, lock = null, now = -1, sel = null, order = [], shown = '', draft = {};
 
 function read() {
   let raw = null;
@@ -46,22 +47,31 @@ const EX = id => db.program.exercises[id];
 const state = id => exState(id, EX(id), db.sessions, db.program.exercises);
 
 /* ---------- Hantel ---------- */
-const PL = { 25: [15, 92], 20: [15, 92], 15: [13, 78], 10: [11, 64], 5: [9, 48], 2.5: [7, 36], 1.25: [6, 26] };
+const PL = { 25: [17, 104, '#d8232f'], 20: [17, 104, '#2360d8'], 15: [15, 90, '#f0b90b'], 10: [13, 74, '#1fa055'], 5: [10, 54, '#e8e8ec'], 2.5: [8, 40, '#d8232f'], 1.25: [7, 30, '#9a9aa4'] };
 function barbell(w) {
   const p = plates(w, db.has25);
   if (!p) return '<p style="margin-top:14px">Leichter als die leere Stange (20 kg)</p>';
-  let l = '', x = 122;
+  let l = '', x = 117;
   // Nur neu aufgesteckte Scheiben gleiten auf die Stange.
   const old = shown.split(','), same = p.list.findIndex((q, i) => String(q) !== old[i]);
   p.list.slice(0, 8).forEach((q, i) => {
-    const [d, h] = PL[q], c = same >= 0 && i >= same;
+    const [d, h, c] = PL[q], neu = same >= 0 && i >= same;
     x -= d;
-    [[x, 'pl'], [340 - x - d, 'pr']].forEach(([s, k]) => l += `<rect ${c ? `class="${k}" style="animation-delay:${(i - same) * 70}ms"` : ''} x="${s}" y="${50 - h / 2}" width="${d}" height="${h}" rx="4.5" fill="${['#fff', 'rgb(255 255 255/.72)'][i % 2]}"/>`);
-    x -= 2.5;
+    [[x, 'pl'], [340 - x - d, 'pr']].forEach(([a, k]) => {
+      const box = `x="${a}" y="${60 - h / 2}" width="${d}" height="${h}" rx="4"`;
+      l += `<g ${neu ? `class="${k}" style="animation-delay:${(i - same) * 80}ms"` : ''}><rect ${box} fill="${c}"/><rect ${box} fill="url(#round)"/><rect x="${a + d * .5 - .75}" y="${60 - h / 2 + 3}" width="1.500" height="${h - 6}" fill="#000" opacity=".22"/></g>`;
+    });
+    x -= 1.5;
   });
   shown = p.list.join();
   const t = p.list.length ? p.list.map(kg).join(' + ') + ' kg je Seite' : 'leere Stange';
-  return `<svg class="bar" viewBox="0 0 340 100" role="img" aria-label="${t}"><rect x="4" y="46.5" width="332" height="7" rx="3.5" fill="rgb(255 255 255/.6)"/><rect x="125" y="41" width="6" height="18" rx="3" fill="#fff"/><rect x="209" y="41" width="6" height="18" rx="3" fill="#fff"/>${l}</svg><p>${t}${p.rest ? ` (${kg(p.rest)} kg nicht steckbar)` : ''}</p>`;
+  return `<svg class="bar" viewBox="0 0 340 120" role="img" aria-label="${t}"><defs>
+    <linearGradient id="round" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".2" stop-color="#fff" stop-opacity=".5"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".72"/></linearGradient>
+    <linearGradient id="steel" x2="0" y2="1"><stop offset="0" stop-color="#8d8d98"/><stop offset=".3" stop-color="#fff"/><stop offset=".6" stop-color="#a9a9b6"/><stop offset="1" stop-color="#3b3b45"/></linearGradient>
+    <pattern id="grip" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.200" height="3" fill="#000" opacity=".3"/></pattern></defs>
+    <rect x="-20" y="54" width="140" height="12" rx="3" fill="url(#steel)"/><rect x="220" y="54" width="140" height="12" rx="3" fill="url(#steel)"/>
+    <rect x="120" y="56.500" width="100" height="7" fill="url(#steel)"/><rect x="132" y="56.500" width="76" height="7" fill="url(#grip)"/>
+    <rect x="118.500" y="48" width="7" height="24" rx="2.500" fill="url(#steel)"/><rect x="214.500" y="48" width="7" height="24" rx="2.500" fill="url(#steel)"/>${l}</svg><p>${t}${p.rest ? ` (${kg(p.rest)} kg nicht steckbar)` : ''}</p>`;
 }
 
 /* ---------- Ansichten ---------- */
@@ -73,20 +83,20 @@ function render(anim) {
   const v = $('#view'), live = db.active && tab === 'train';
   v.className = ''; v.style.transform = '';
   if (anim) { shown = ''; void v.offsetWidth; v.className = anim; }
-  const sx = !anim && $('.chips')?.scrollLeft, pw = !anim && $('.prog i')?.style.width;
+  const sx = !anim && $('.chips')?.scrollLeft, foc = !anim && document.activeElement?.dataset?.f && document.activeElement.tagName === 'BUTTON' ? { ...document.activeElement.dataset } : null;
   v.innerHTML = live ? vLive() : { train: vStart, hist: vHist, bp: vBp, prog: vProg }[tab]();
   now = -1;
   if (sx) $('.chips') && ($('.chips').scrollLeft = sx);
-  const pb = $('.prog i');
-  if (pw && pb) { const w = pb.style.width; pb.style.width = pw; void pb.offsetWidth; pb.style.width = w; }
+  // Tastaturfokus auf den Plus- und Minus-Knöpfen behalten.
+  if (foc) $(`[data-a=step][data-v="${foc.v}"][data-f="${foc.f}"][data-d="${foc.d}"]`)?.focus({ preventScroll: true });
   const days = db.program.days, dayId = live ? db.active.day : days[pick ?? nextDay(db.program, db.sessions)]?.id;
   document.body.dataset.aura = tab === 'bp' ? 'bp' : tab === 'train' ? dayId : '';
-  document.body.style.setProperty('--p', live ? prog() / 100 : 0);
+  Aura.set(document.body.dataset.aura, live ? prog() : tab === 'train' ? Math.min(1, weekCount() / 3) * .6 : .15);
   const i = TABS.findIndex(t => t[0] === tab);
   document.querySelectorAll('#tabs button').forEach((b, j) => { b.classList.toggle('on', i === j); b.setAttribute('aria-current', i === j ? 'page' : 'false'); });
   const lens = $('#tabs i'), to = `translateX(${i * 100}%)`;
   if (lens.style.transform !== to) { lens.style.transform = to; lens.className = ''; void lens.offsetWidth; lens.className = 'go'; }
-  if (anim) document.body.classList.remove('mini');
+  if (anim) document.body.classList.toggle('mini', !!live); // im Training zählt der Platz
   if (tab === 'hist') chart();
   if (tab === 'bp') bpChart();
 }
@@ -100,9 +110,11 @@ function vStart() {
   const ios = /iPhone|iPad/.test(navigator.userAgent);
   const firstT = Math.min(...db.sessions.map(s => s.t), ...db.bp.map(b => b.t));
   const due = isFinite(firstT) && Date.now() - Math.max(db.backupAt, firstT) > 30 * 864e5;
+  const wk = weekCount();
   return `<section class="hero"><p>${pick === null ? 'Als Nächstes' : 'Ausgewählt'}</p><h1>${esc(d.name)}</h1>
     ${first ? barbell(fs.w) : ''}
-    <button class="big" data-a="start" data-v="${i}" ${d.list.length ? '' : 'disabled'}>Training starten</button></section>
+    <button class="big" data-a="start" data-v="${i}" ${d.list.length ? '' : 'disabled'}>Training starten</button>
+    <div class="week">${[0, 1, 2].map(j => `<i class="${j < wk ? 'on' : ''}"></i>`).join('')}<span>${wk} von 3 diese Woche</span></div></section>
     <div class="chips">${days.map((x, j) => `<button data-a="pick" data-v="${j}" class="${j === i ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
     <div>
     ${ios && !standalone && !window.PREVIEW ? `<p class="tip"><b>Erst installieren:</b> In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Trainiere nur in der installierten App, denn Safari speichert getrennt.</p>` : ''}
@@ -111,6 +123,8 @@ function vStart() {
       return `<div class="ex li"><span><b>${esc(e.name)}</b><span class="mut ${c}">${goalText(e)}, ${t}</span></span><span class="n">${load(e, s.w)}</span></div>`; }).join('')}</div>
     </div>`;
 }
+// Einheiten seit Montag
+const weekCount = () => { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return db.sessions.filter(s => s.t >= m.getTime()).length; };
 const range = (a, b) => a === b ? a : `${a}–${b}`;
 const goalText = e => e.type === 'top' ? `Top ${range(e.lo, e.hi)}, ${e.boSets > 1 ? e.boSets + ' × ' : ''}Back-off ${range(e.boLo, e.boHi)}${e.drop ? ' + Drop' : ''}` : `${e.sets} × ${range(e.lo, e.hi)}`;
 const CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
@@ -126,30 +140,41 @@ function vLive() {
   const mates = groupOf(e.id).filter(x => x !== e);
   const names = { top: 'Top-Set', bo: 'Back-off', drop: 'Drop, ohne Pause' };
   const want = s => s.k === 'top' ? range(ex.lo, ex.hi) : s.k === 'bo' ? range(ex.boLo, ex.boHi) : s.k === 'drop' ? `bis ca. ${ex.dropTotal} gesamt` : range(ex.lo, ex.hi);
-  return `<section class="hero"><div class="row"><div><p>${esc(a.name)}, <span id="mins">${mins()}</span> min</p><h1>${esc(ex.name)}</h1></div>
-      <button class="end" data-a="finish">Beenden</button></div><div id="bar">${heroLoad(ex, top)}</div><div class="prog"><i style="width:${prog()}%"></i></div></section>
-    <div class="chips">${a.ex.map((x, i) => `<button data-a="go" data-v="${i}" class="${i === cur ? 'on' : ''} ${complete(x) ? 'ok' : ''}">${esc(x.name)}</button>`).join('')}<button data-a="addlive">+ Übung</button></div>
+  const isDone = complete(e), first = e.sets.findIndex(s => !s.done), big = sel ?? first;
+  const label = (s, i) => s.k === 'drop' && s.done ? 'Drop' : names[s.k] ? names[s.k] + (many && s.k === 'bo' ? ' ' + i : '') : `Satz ${i + 1}`;
+  const val = s => load(ex, s.w);
+  const lastSes = [...db.sessions].sort((x, y) => y.t - x.t).find(x => x.ex.includes(st.last)), pos = lastSes?.ordered ? lastSes.ex.indexOf(st.last) + 1 : 0;
+  const set = (s, i) => i === big
+    ? `<div class="set now-set ${s.done ? 'edit' : ''}"><header><b>${label(s, i)}</b><span class="mut">${want(s)} Wdh.${s.done ? '' : `, heute mind. ${s.goal}`}</span></header>
+      <div class="duo">${stepper(i, 'w', s.w, ex.body ? 'Zusatz-kg' : 'kg', '')}${stepper(i, 'r', s.r, 'Wdh.', s.goal)}</div>
+      ${s.done ? `<button class="big" data-a="sel" data-v="">Übernehmen</button><button class="chk" data-a="done" data-v="${i}">Wieder auf offen setzen</button>` : `<button class="chk" data-a="done" data-v="${i}">Satz geschafft</button>`}</div>`
+    : s.done ? `<button class="line ok ${now === i ? 'new' : ''}" data-a="sel" data-v="${i}" aria-label="${label(s, i)} erledigt, ändern"><span class="tick">${CHK}</span><span>${label(s, i)}</span><span class="n">${val(s)} × ${s.r}</span></button>`
+    : `<button class="line open" data-a="sel" data-v="${i}" aria-label="${label(s, i)} offen, öffnen"><span class="tick"></span><span>${label(s, i)}</span><span class="n"><span id="v${i}">${val(s)}</span> × ${s.goal}+</span></button>`;
+  const nx = nextOpen();
+  return `<section class="hero"><div class="row"><p>${esc(a.name)}, <span id="mins">${mins()}</span> min</p><button class="glass" data-a="finish">Beenden</button></div>
+      <h1>${esc(ex.name)}</h1>${isDone ? `<span class="badge">${CHK}Übung erledigt</span>` : ''}<div id="bar">${heroLoad(ex, top)}</div>
+      <div class="prog" role="img" aria-label="${a.ex.filter(complete).length} von ${a.ex.length} Übungen erledigt">${a.ex.map(x => { const f = x.sets.filter(s => s.done).length / x.sets.length; return `<i class="${f === 1 ? 'ok' : ''}" style="--f:${f}"></i>`; }).join('')}</div></section>
+    <div class="chips">${a.ex.map((x, i) => { const n = x.sets.filter(s => s.done).length, ok = complete(x); return `<button data-a="go" data-v="${i}" class="${i === cur ? 'on' : ''} ${ok ? 'ok' : ''}">${ok ? `<span class="tick">${CHK}</span>` : ''}${esc(x.name)}${n && !ok ? `<span class="cnt">${n}/${x.sets.length}</span>` : ''}</button>`; }).join('')}<button data-a="addlive">+ Übung</button></div>
     <div>
-    ${st.last ? `<p class="mut note" style="padding-top:0">Zuletzt: ${summary(st.last, ex)}</p>` : ''}
-    ${mates.length ? `<p class="mut note" style="padding-top:0">Im ${mates.length > 1 ? 'Dreier-Satz' : 'Supersatz'} mit ${mates.map(x => esc(x.name)).join(' und ')}, ohne Pause dazwischen</p>` : ''}
+    ${st.last ? `<p class="mut" style="padding:0 4px">Zuletzt${pos ? ` als ${pos}. Übung` : ''}: ${summary(st.last, ex)}</p>` : ''}
+    ${mates.length ? `<p class="mut" style="padding:4px 4px 0">Im ${mates.length > 1 ? 'Dreier-Satz' : 'Supersatz'} mit ${mates.map(x => esc(x.name)).join(' und ')}, ohne Pause dazwischen</p>` : ''}
     ${EX(e.id)?.note ? `<p class="memo">${esc(EX(e.id).note)}</p>` : ''}
-    ${warm.length ? `<h2>Aufwärmen</h2><div class="warmrow">${warm.map((x, i) => `<button data-a="warm" data-v="${i}" class="${e.warm[i] ? 'on' : ''}"><span class="n">${kg(x.w)} × ${x.r}</span>${ex.bar ? plateText(x.w) : 'kg'}</button>`).join('')}</div>` : ''}
-    <h2>Arbeitssätze</h2>
-    ${e.sets.map((s, i) => `<div class="set ${s.done ? 'done' : ''} ${now === i ? 'now' : ''}"><header><b>${names[s.k] ? names[s.k] + (many && s.k === 'bo' ? ' ' + i : '') : `Satz ${i + 1}`}</b><span class="mut">${want(s)} Wdh.${s.done ? '' : `, heute mind. ${s.goal}`}</span></header>
-      ${stepper(i, 'w', s.w, ex.body ? 'Zusatz-kg' : 'kg', '')}${stepper(i, 'r', s.r, 'Wiederholungen', s.goal)}
-      <button class="chk" data-a="done" data-v="${i}" aria-label="Satz abhaken" aria-pressed="${s.done}">${CHK}</button></div>`).join('')}
-    ${EX(e.id) ? `<div class="card notes"><label for="note">Notizen</label><textarea id="note" rows="2" maxlength="500" placeholder="z. B. Sitzhöhe 4, Griff enger">${esc(ex.note)}</textarea></div>` : ''}
+    ${warm.length && !isDone ? `<h2>Aufwärmen</h2><div class="warmrow">${warm.map((x, i) => `<button data-a="warm" data-v="${i}" aria-pressed="${!!e.warm[i]}" class="${e.warm[i] ? 'on' : ''}"><span class="n">${kg(x.w)} × ${x.r}</span>${e.warm[i] ? '✓ erledigt' : ex.bar ? plateText(x.w) : 'kg'}</button>`).join('')}</div>` : ''}
+    <h2>Arbeitssätze</h2>${e.sets.map(set).join('')}
+    ${isDone && sel === null ? nx >= 0 ? `<button class="big" data-a="go" data-v="${nx}">Weiter: ${esc(a.ex[nx].name)}</button>` : `<button class="big" data-a="finish">Training abschließen</button>` : ''}
+    ${EX(e.id) ? `<div class="card notes" style="margin-top:22px"><label for="note">Notizen</label><textarea id="note" rows="2" maxlength="500" placeholder="z. B. Sitzhöhe 4, Griff enger">${esc(ex.note)}</textarea></div>` : ''}
     ${ex.of && EX(ex.of) ? `<p class="mut note">Technik und Volumen: Das Gewicht bleibt bei ${kg(ex.pct)} % von ${esc(EX(ex.of).name)}.</p>` : `<div class="card"><label class="c">Technik war unsauber, noch nicht steigern<input type="checkbox" id="dirty" ${e.dirty ? 'checked' : ''}></label></div>
     <p class="mut note">${ex.type === 'top' ? `Ab ${at} sauberen Wiederholungen im Top-Set` : `Ab ${ex.sets} × ${at} sauberen Wiederholungen`} kommen nächstes Mal ${kg(ex.step)} kg drauf.</p>`}
-    ${cur < a.ex.length - 1 ? `<button class="big" data-a="go" data-v="${cur + 1}">Weiter: ${esc(a.ex[cur + 1].name)}</button>` : `<button class="big" data-a="finish">Training beenden</button>`}
     </div>`;
 }
-const prog = () => { const s = db.active.ex.flatMap(e => e.sets); return s.length ? s.filter(x => x.done).length / s.length * 100 : 0; };
+// Nächste offene Übung nach der aktuellen, sonst von vorn. -1: alles erledigt.
+const nextOpen = () => { const x = db.active.ex, n = x.length; for (let k = 1; k <= n; k++) if (!complete(x[(cur + k) % n])) return (cur + k) % n; return -1; };
+const prog = () => { const s = db.active.ex.flatMap(e => e.sets); return s.length ? s.filter(x => x.done).length / s.length : 0; };
 const groupOf = id => { const g = EX(id)?.group; return g ? db.active.ex.filter(x => EX(x.id)?.group === g) : []; };
-const heroLoad = (ex, w) => ex.bar ? barbell(w) : `<span class="n kg">${load(ex, w)}</span>`;
+const heroLoad = (ex, w) => ex.bar ? barbell(w) : `<span class="n kg">${ex.body ? (w ? '+' + kg(w) : 'KG') : kg(w)}<small>${ex.body && !w ? 'Körpergewicht' : 'kg'}</small></span>`;
 const plateText = w => { const p = plates(w, db.has25); return p && p.list.length ? p.list.map(kg).join('+') : 'Stange'; };
 const mins = () => Math.floor((Date.now() - db.active.t) / 60000);
-const stepper = (i, f, v, l, ph) => `<div class="st"><button data-a="step" data-v="${i}" data-f="${f}" data-d="-1" aria-label="${l} weniger">−</button><input id="s${i}${f}" data-i="${i}" data-f="${f}" inputmode="decimal" autocomplete="off" aria-label="${l}" placeholder="${ph}" value="${v === null ? '' : kg(v).replace(/\./g, '')}"><button data-a="step" data-v="${i}" data-f="${f}" data-d="1" aria-label="${l} mehr">+</button></div>`;
+const stepper = (i, f, v, l, ph) => `<div class="st"><button data-a="step" data-v="${i}" data-f="${f}" data-d="-1" aria-label="${l} weniger">−</button><input id="s${i}${f}" data-i="${i}" data-f="${f}" inputmode="decimal" autocomplete="off" aria-label="${l}" placeholder="${ph}" value="${v === null ? '' : kg(v).replace(/\./g, '')}"><button data-a="step" data-v="${i}" data-f="${f}" data-d="1" aria-label="${l} mehr">+</button><em aria-hidden="true">${l}</em></div>`;
 
 function setVal(i, f, v) {
   const e = db.active.ex[cur], ex = EX(e.id), s = e.sets[i];
@@ -171,7 +196,7 @@ function vHist() {
   if (!ids.includes(chartId)) chartId = ids[0];
   const pts = points(chartId), last = pts.at(-1), best = pts.reduce((a, b) => b.v > a.v ? b : a), u = unit();
   return `<section class="top"><h1>Verlauf</h1><p>${db.sessions.length} ${db.sessions.length === 1 ? 'Einheit' : 'Einheiten'} gespeichert</p></section><div>
-    <label class="f"><select aria-label="Übung" style="margin:0;background-color:var(--card)" id="chartsel">${ids.map(i => `<option value="${esc(i)}" ${i === chartId ? 'selected' : ''}>${esc(EX(i).name)}</option>`).join('')}</select></label>
+    <label class="f"><select aria-label="Übung" style="margin:0" id="chartsel">${ids.map(i => `<option value="${esc(i)}" ${i === chartId ? 'selected' : ''}>${esc(EX(i).name)}</option>`).join('')}</select></label>
     <div class="stat"><div><span class="n">${kg(last.v)} ${u}</span><span class="mut">${u === 'kg' ? 'Geschätzte Maximalkraft (1RM)' : 'Bester Satz'}, zuletzt</span></div>
     <div><span class="n">${kg(best.v)} ${u}</span><span class="mut">Bestwert, ${esc(best.txt)} am ${day(best.t)}</span></div></div>
     <div class="card"><svg class="ch" role="img" aria-label="Verlauf"></svg></div>
@@ -203,6 +228,7 @@ function draw(g, lines, pad, limit) {
   g.setAttribute('viewBox', `0 0 ${W} ${H}`);
   g.innerHTML = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>${txt(0, Y(v) + 4, 'start', Math.round(v))}`).join('')
     + (limit ? `<line x1="${L}" x2="${W - R}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="var(--lim)" stroke-width="1.5" stroke-dasharray="3 5"/>${txt(W - R + 6, Y(limit) + 4, 'start', limit, 'var(--lim)')}` : '')
+    + (lines.length === 1 && !one ? `<defs><linearGradient id="area" x2="0" y2="1"><stop offset="0" stop-color="var(--acct)" stop-opacity=".38"/><stop offset="1" stop-color="var(--acct)" stop-opacity="0"/></linearGradient></defs><path fill="url(#area)" d="M${lines[0].p.map(x => `${X(x.t)},${Y(x.v)}`).join('L')}L${X(t1)},${H - B}L${X(t0)},${H - B}z"/>` : '')
     + lines.map(({ c, p, n }) => `<polyline class="ln" pathLength="1" points="${p.map(x => `${X(x.t)},${Y(x.v)}`).join(' ')}" fill="none" stroke="${c}" color="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`
       + p.map((x, i) => p.length > 30 && i < p.length - 1 ? '' : `<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="${i === p.length - 1 ? 5 : 3}" fill="${c}"><title>${d(x.t)}: ${esc(x.l)}</title></circle>`).join('')).join('')
     + txt(one ? X(t0) : L, H - 4, one ? 'middle' : 'start', d(t0)) + (one ? '' : txt(W - R, H - 4, 'end', d(t1)));
@@ -264,7 +290,7 @@ function vProg() {
     <h2>Backup</h2><p class="mut" style="padding:0 4px">Alles liegt nur auf diesem iPhone. ${db.backupAt ? `Letztes Backup: ${day(db.backupAt)}.` : 'Noch kein Backup gesichert.'} Löschst du die App, sind die Daten ohne Backup weg.</p>
     <button class="big" data-a="export">Backup sichern</button>
     <button class="big sec" data-a="import">Backup einlesen</button>
-    <input type="file" id="file" accept=".json,application/json" hidden></div>`;
+    <input type="file" id="file" accept=".json,application/json" hidden><p class="mut" style="text-align:center;margin-top:22px">Version ${VERSION}</p></div>`;
 }
 
 /* ---------- Dialoge ---------- */
@@ -309,34 +335,66 @@ function addDlg(live, i) {
 }
 function openSes(t) {
   const s = db.sessions.find(x => x.t === t);
-  open(`<h1>${esc(s.name)}</h1><p class="mut">${day(s.t)}, ${s.min} min</p>${s.ex.map((e, a) => `<h2>${esc(e.name)}</h2>${e.sets.map((x, b) => `<div class="grid" style="margin:8px 0"><label class="f">${{ top: 'Top-Set', bo: 'Back-off', drop: 'Drop' }[x.k] || 'Satz ' + (b + 1)}, kg<input data-h="${a},${b},w" inputmode="decimal" value="${kg(x.w).replace(/\./g, '')}"></label><label class="f">Wdh.<input data-h="${a},${b},r" inputmode="numeric" value="${Number(x.r)}"></label></div>`).join('')}`).join('')}
+  open(`<h1>${esc(s.name)}</h1><p class="mut">${day(s.t)}, ${s.min} min</p>${s.ex.map((e, a) => `<h2>${s.ordered ? a + 1 + '. ' : ''}${esc(e.name)}</h2>${e.sets.map((x, b) => `<div class="grid" style="margin:8px 0"><label class="f">${{ top: 'Top-Set', bo: 'Back-off', drop: 'Drop' }[x.k] || 'Satz ' + (b + 1)}, kg<input data-h="${a},${b},w" inputmode="decimal" value="${kg(x.w).replace(/\./g, '')}"></label><label class="f">Wdh.<input data-h="${a},${b},r" inputmode="numeric" value="${Number(x.r)}"></label></div>`).join('')}`).join('')}
     <p id="err" class="down" role="alert"></p><button class="big" data-a="saveses" data-v="${t}">Speichern</button><button class="big sec" data-a="shut">Schließen</button>
     <button class="link" data-a="delses" data-v="${t}">Einheit löschen</button>`);
 }
 function finish() {
   const a = db.active, n = a.ex.flatMap(e => e.sets).filter(s => s.done).length, all = a.ex.flatMap(e => e.sets).length;
-  open(n ? `<h1>Training beenden?</h1><p style="margin-top:8px">${n} von ${all} Sätzen sind abgehakt. Nur abgehakte Sätze werden gespeichert.</p><button class="big" data-a="end">Speichern und beenden</button><button class="big sec" data-a="shut">Weiter trainieren</button><button class="link" data-a="discard">Training verwerfen</button>`
-    : `<h1>Noch kein Satz abgehakt</h1><button class="big" data-a="discard">Training verwerfen</button><button class="big sec" data-a="shut">Weiter trainieren</button>`);
+  if (!n) { open(`<h1>Noch kein Satz geschafft</h1><button class="big" data-a="shut">Weiter trainieren</button><button class="link" data-a="discard">Training verwerfen</button>`); return; }
+  // Vorschlag: nach dem Zeitpunkt des ersten erledigten Satzes.
+  order = a.ex.map((e, i) => i).filter(i => a.ex[i].sets.some(s => s.done)).sort((x, y) => (a.ex[x].at || 0) - (a.ex[y].at || 0) || x - y);
+  open(`<h1>Training abschließen</h1><p class="mut">${n === all ? 'Alle Sätze geschafft.' : `${n} von ${all} Sätzen geschafft. Offene Sätze werden nicht gespeichert.`}</p>
+    ${order.length > 1 ? `<h2>In welcher Reihenfolge?</h2><p class="mut">So hast du die Übungen abgehakt. Zum Ändern am Griff ziehen oder auf den Pfeil tippen.</p><ol class="ord" id="ord"></ol>` : ''}
+    <button class="big" data-a="end">Speichern und beenden</button><button class="big sec" data-a="shut">Weiter trainieren</button><button class="link" data-a="discard">Training verwerfen</button>`);
+  drawOrder();
 }
+function drawOrder() {
+  const o = $('#ord'); if (!o) return;
+  o.innerHTML = order.map((i, j) => `<li data-i="${i}"><span class="n">${j + 1}</span><span>${esc(db.active.ex[i].name)}</span><button data-a="ordup" data-v="${j}" aria-label="${esc(db.active.ex[i].name)} nach oben" ${j ? '' : 'disabled'}>↑</button><button class="grip" aria-hidden="true" tabindex="-1">☰</button></li>`).join('');
+}
+// Ziehen am Griff: Zeilen tauschen, sobald die Mitte der Nachbarzeile erreicht ist.
+$('#dlg').addEventListener('pointerdown', e => {
+  const g = e.target.closest('.grip'); if (!g) return;
+  e.preventDefault();
+  const li = g.closest('li'), o = li.parentNode; let y0 = e.clientY;
+  li.classList.add('drag'); g.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const h = li.offsetHeight + 7; let d = ev.clientY - y0;
+    while (d > h / 2 && li.nextElementSibling) { o.insertBefore(li.nextElementSibling, li); y0 += h; d -= h; }
+    while (d < -h / 2 && li.previousElementSibling) { o.insertBefore(li, li.previousElementSibling); g.setPointerCapture(e.pointerId); y0 -= h; d += h; }
+    li.style.transform = `translateY(${d}px)`;
+    [...o.children].forEach((x, i) => x.firstElementChild.textContent = i + 1);
+  };
+  const stop = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
+    order = [...o.children].map(x => +x.dataset.i); drawOrder();
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+});
 function end() {
   const a = db.active;
-  const ses = { t: a.t, day: a.day, name: a.name, min: mins(), ex: a.ex.map(e => ({ id: e.id, name: e.name, dirty: e.dirty, sets: e.sets.filter(s => s.done).map(({ k, w, r }) => ({ k, w, r, done: true })) })).filter(e => e.sets.length) };
-  db.sessions.push(ses); db.active = null; pick = null; save(); stopRest(); sleep(); render();
+  const ses = { t: a.t, day: a.day, name: a.name, min: mins(), ordered: true, ex: (order.length ? order : a.ex.map((_, i) => i)).map(i => a.ex[i]).map(e => ({ id: e.id, name: e.name, dirty: e.dirty, sets: e.sets.filter(s => s.done).map(({ k, w, r }) => ({ k, w, r, done: true })) })).filter(e => e.sets.length) };
+  stopRest(); db.sessions.push(ses); db.active = null; order = []; pick = null; save(); sleep();
+  const vol = ses.ex.flatMap(e => e.sets).reduce((a, x) => a + x.w * x.r, 0);
+  scrollTo(0, 0); render(); Aura.hit();
   const ups = ses.ex.filter(e => EX(e.id) && state(e.id).why === 'up').length;
-  open(`<section class="hero win">${ups ? `<span class="n">+${ups}</span><h1>${ups === 1 ? 'Übung' : 'Übungen'} gesteigert</h1>` : '<h1>Training gespeichert</h1>'}<p>${esc(ses.name)}, ${ses.min} min. So geht es nächstes Mal weiter:</p></section>${ses.ex.filter(e => EX(e.id)).map(e => { const s = state(e.id), [c, t] = WHY[s.why]; return `<div class="ex li"><span><b>${esc(e.name)}</b><span class="mut ${c}">${t}</span></span><span class="n ${c}">${load(EX(e.id), s.w)}</span></div>`; }).join('')}<button class="big" data-a="shut">Fertig</button>`);
+  open(`<section class="hero win">${ups ? `<span class="n">+${ups}</span><h1>${ups === 1 ? 'Übung' : 'Übungen'} gesteigert</h1>` : '<h1>Training gespeichert</h1>'}<p>${esc(ses.name)}, ${ses.min} min${vol ? `, ${kg(Math.round(vol))} kg bewegt` : ''}</p></section><h2>Nächstes Mal</h2>${ses.ex.filter(e => EX(e.id)).map(e => { const s = state(e.id), [c, t] = WHY[s.why]; return `<div class="ex li"><span><b>${esc(e.name)}</b><span class="mut ${c}">${t}</span></span><span class="n ${c}">${load(EX(e.id), s.w)}</span></div>`; }).join('')}<button class="big" data-a="shut">Fertig</button>`);
 }
 
 /* ---------- Pausentimer ---------- */
-function startRest(s) { rest = { end: Date.now() + s * 1000, len: s, rang: false }; tick(); }
-function stopRest() { rest = null; $('#timer').hidden = true; }
+function startRest(s) { rest = { end: Date.now() + s * 1000, len: s, rang: false }; keepRest(); tick(); }
+function stopRest() { rest = null; $('#timer').hidden = true; keepRest(); }
+// Die Pause übersteht so auch ein Neuladen der App.
+function keepRest() { if (db.active) { db.active.rest = rest && { end: rest.end, len: rest.len }; save(); } }
 function tick() {
   if (db.active && $('#mins')) $('#mins').textContent = mins();
   if (!rest) return;
   const l = Math.ceil((rest.end - Date.now()) / 1000), over = l <= 0, t = $('#timer');
-  if (t.hidden || !t.firstChild) { t.innerHTML = `<span class="n"></span><i></i><button data-a="plus">+30 s</button><button data-a="skip">Weiter</button>`; t.hidden = false; }
+  if (t.hidden || !t.firstChild) { t.innerHTML = `<i></i><span class="n"></span><button data-a="plus">+30 s</button><button data-a="skip">Weiter</button>`; t.hidden = false; }
   t.classList.toggle('over', over);
-  t.firstChild.textContent = over ? 'Los geht’s' : `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`;
-  t.children[1].style.transform = `scaleX(${Math.max(0, l / rest.len)})`;
+  t.children[1].textContent = over ? 'Los geht’s' : `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`;
+  t.children[0].style.transform = `scaleX(${Math.max(0, l / rest.len)})`;
   if (over && !rest.rang) { rest.rang = true; if (l > -3) beep(); }
 }
 setInterval(tick, 500);
@@ -370,8 +428,10 @@ const entry = id => makeEntry(id, EX(id), state(id));
 const A = {
   tab: v => { if (v === 'bp') draft = {}; const same = tab === v; tab = v; if (same) scrollTo({ top: 0, behavior: 'smooth' }); else { render('in'); scrollTo(0, 0); } },
   pick: v => { pick = +v; const x = $('.chips').scrollLeft; render(); $('.chips').scrollLeft = x; },
-  start: v => { const d = db.program.days[v]; db.active = { t: Date.now(), day: d.id, name: d.name, ex: d.list.map(entry) }; cur = 0; save(); awake(); navigator.storage?.persist?.().catch(() => {}); render('fwd'); scrollTo(0, 0); },
-  go: v => { const d = +v >= cur ? 'fwd' : 'back'; cur = +v; render(d); scrollTo(0, 0); center(); },
+  start: v => { const d = db.program.days[v]; db.active = { t: Date.now(), day: d.id, name: d.name, ex: d.list.map(entry) }; cur = 0; sel = null; save(); awake(); navigator.storage?.persist?.().catch(() => {}); render('fwd'); scrollTo(0, 0); },
+  go: v => { const d = +v >= cur ? 'fwd' : 'back'; cur = +v; sel = null; render(d); scrollTo(0, 0); center(); },
+  sel: v => { sel = v === '' ? null : +v; render(); },
+  ordup: v => { const j = +v; [order[j - 1], order[j]] = [order[j], order[j - 1]]; drawOrder(); },
   warm: v => { const w = db.active.ex[cur].warm; w[v] = !w[v]; save(); render(); },
   step: (v, d) => {
     const s = db.active.ex[cur].sets[v], f = d.f, by = f === 'w' ? 2.5 : 1;
@@ -379,9 +439,9 @@ const A = {
   },
   done: v => {
     const e = db.active.ex[cur], s = e.sets[v], ex = EX(e.id);
-    if (s.done) { s.done = false; save(); render(); return; }
+    if (s.done) { s.done = false; sel = +v; save(); render(); return; }
     if (!s.r) setVal(+v, 'r', s.goal);
-    s.done = true; save(); now = +v;
+    s.done = true; e.at ??= Date.now(); sel = null; save(); now = +v; Aura.hit();
     const next = e.sets[+v + 1], group = groupOf(e.id);
     const to = group.length > 1 && nextInGroup(group.map(x => ({ i: db.active.ex.indexOf(x), done: x.sets.filter(y => y.done).length, total: x.sets.length })), cur);
     if (to) {
@@ -421,7 +481,7 @@ const A = {
   bpsave: v => bpSave(v ? +v : 0), bpedit: v => bpEdit(+v),
   bpdel: v => open(`<h1>Messung löschen?</h1><p>Das lässt sich nicht rückgängig machen.</p><button class="big" data-a="bpdodel" data-v="${v}">Löschen</button><button class="big sec" data-a="shut">Abbrechen</button>`),
   bpdodel: v => { db.bp = db.bp.filter(b => b.id !== +v); save(); shut(); render(); },
-  plus: () => { rest = { end: Math.max(Date.now(), rest.end) + 30000, len: rest.len + 30, rang: false }; tick(); },
+  plus: () => { rest = { end: Math.max(Date.now(), rest.end) + 30000, len: rest.len + 30, rang: false }; keepRest(); tick(); },
   skip: stopRest,
   export: exportData, import: () => $('#file').click(),
   doimport: () => { db = incoming; incoming = null; save(); shut(); render(); }
@@ -439,7 +499,7 @@ document.addEventListener('input', e => {
     if (f === 'w' && v === null) return;
     setVal(+i.dataset.i, f, f === 'r' ? (v ? Math.round(v) : null) : v);
     const x = db.active.ex[cur];
-    x.sets.forEach((s, j) => { if (j !== +i.dataset.i) $(`#s${j}w`).value = kg(s.w).replace(/\./g, ''); });
+    x.sets.forEach((s, j) => { const o = $('#v' + j); if (o) o.textContent = load(EX(x.id), s.w); });
     if (+i.dataset.i === 0 && f === 'w' && EX(x.id)) $('#bar').innerHTML = heroLoad(EX(x.id), v);
   }
   if (i.id.startsWith('b-')) {
@@ -461,7 +521,7 @@ let lastY = 0;
 addEventListener('scroll', () => {
   const y = Math.max(0, scrollY), end = y + innerHeight > document.documentElement.scrollHeight - 30;
   if (Math.abs(y - lastY) < 8) return;
-  if (!end || y < 40) document.body.classList.toggle('mini', y > lastY && y > 40);
+  if (!(db.active && tab === 'train') && (!end || y < 40)) document.body.classList.toggle('mini', y > lastY && y > 40);
   lastY = y;
 }, { passive: true });
 
@@ -486,6 +546,14 @@ const drop = () => {
 V.addEventListener('touchend', drop); V.addEventListener('touchcancel', drop);
 $('#dlg').addEventListener('click', e => { if (e.target === e.currentTarget && e.clientY < e.currentTarget.getBoundingClientRect().top) shut(); });
 
+if (db.active?.rest && db.active.rest.end > Date.now()) rest = { ...db.active.rest, rang: false };
+if (db.active) cur = Math.max(0, db.active.ex.findIndex(e => !complete(e)));
 render('in');
+tick();
 if (db.active) awake();
-if (!window.PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!window.PREVIEW && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    // Installierte Apps bleiben oft tagelang offen: bei jeder Rückkehr nach einer neuen Version sehen.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
